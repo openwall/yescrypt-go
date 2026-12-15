@@ -14,12 +14,11 @@ package yescrypt
 
 import (
 	"crypto/hmac"
+	"crypto/pbkdf2"
 	"crypto/sha256"
 	"encoding/binary"
 	"errors"
 	"math/bits"
-
-	"golang.org/x/crypto/pbkdf2"
 )
 
 const maxInt = int(^uint(0) >> 1)
@@ -322,7 +321,10 @@ func deriveKey(password, salt []byte, N, r, p, keyLen int, isYescrypt bool) ([]b
 			ppassword = &passwordSha256
 		}
 
-		b := pbkdf2.Key(*ppassword, salt, 1, p*128*r, sha256.New)
+		b, err := pbkdf2.Key(sha256.New, string(*ppassword), salt, 1, p*128*r)
+		if err != nil {
+			return nil, err
+		}
 
 		if isYescrypt {
 			copy(*ppassword, b[:32])
@@ -333,7 +335,10 @@ func deriveKey(password, salt []byte, N, r, p, keyLen int, isYescrypt bool) ([]b
 			}
 		}
 
-		key = pbkdf2.Key(*ppassword, b, 1, max(keyLen, 32), sha256.New)
+		key, err = pbkdf2.Key(sha256.New, string(*ppassword), b, 1, max(keyLen, 32))
+		if err != nil {
+			return nil, err
+		}
 
 		if isYescrypt {
 			if pass == 0 {
